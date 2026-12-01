@@ -7,7 +7,8 @@ on:
         type: choice
         options: [validate, final, retrain]
         default: validate
-  # schedule (weekly retrain): added after the final evaluation on 01.12.
+    schedule:
+    - cron: "0 6 * * 1"   # weekly retrain, Mondays 06:00 UTC
 
 permissions:
   contents: read
