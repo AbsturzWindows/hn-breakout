@@ -1,10 +1,10 @@
-"""Training pipeline: train three LightGBM models (momentum only, full, full + title words),
-compare them with the momentum baseline (points at 30 min) and log everything to MLflow.
+"""Training pipeline: train one LightGBM model on all features, compare it with the momentum
+baseline (points at 30 min) and log everything to MLflow.
 
     hn-train --validate   the fixed periods from docs/decisions.md (2026-11-22), validation only
-    hn-train --final      also evaluate once on the test period and register the best model
+    hn-train --final      also evaluate once on the test period and register the model
     hn-train --retrain    weekly: train on everything but the last 7 complete days, validate on
-                          those, register the best model
+                          those, register the model
 
 Nothing is tuned.
 """
@@ -17,12 +17,11 @@ import lightgbm as lgb
 import mlflow
 import numpy as np
 import pandas as pd
-from scipy.sparse import hstack
-from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics import average_precision_score
 
 from hn_breakout import storage
 from hn_breakout.features import domain_hit_rate
+from hn_breakout.inference import score
 
 TRAIN = (date(2026, 10, 13), date(2026, 11, 8))
 VALID = (date(2026, 11, 9), date(2026, 11, 15))
@@ -96,41 +95,20 @@ def main() -> None:
     if test_days and test["day"].nunique() < 14:
         sys.exit("the test period is not complete yet (labels arrive 24 h after posting)")
 
-    momentum = lgb.train(PARAMS, lgb.Dataset(train[MOMENTUM], train["hit"]), ROUNDS)
-    full = lgb.train(PARAMS, lgb.Dataset(train[FULL], train["hit"]), ROUNDS)
-    # title words, learned from the training period only (rule from the MS1 answer to A1);
-    # a word must appear in at least 20 training stories
-    words = TfidfVectorizer(min_df=20, stop_words="english").fit(train["title"])
-
-    def with_words(part):
-        return hstack([part[FULL].to_numpy(float), words.transform(part["title"])], format="csr")
-
-    title = lgb.train(PARAMS, lgb.Dataset(with_words(train), train["hit"]), ROUNDS)
-
-    def scores(part):
-        return {
-            "baseline": part["points_30"],
-            "momentum": momentum.predict(part[MOMENTUM]),
-            "full": full.predict(part[FULL]),
-            "title": title.predict(with_words(part)),
-        }
-
+    model = lgb.train(PARAMS, lgb.Dataset(train[FULL], train["hit"]), ROUNDS)
     metrics = {}
     for name, part in [("valid", valid)] + ([("test", test)] if test_days else []):
         print(f"{name}: {len(part)} stories, {part['hit'].sum()} hits")
-        s = scores(part)
-        for model, score in s.items():
-            ap = average_precision_score(part["hit"], score)
-            p10 = precision_at_10(part, score)
-            metrics[f"{name}_ap_{model}"], metrics[f"{name}_p10_{model}"] = ap, p10
-            print(f"  {model:9} PR-AUC {ap:.3f}   precision@10 per day {p10:.3f}")
-        for model in ("momentum", "full", "title"):
-            lo, hi = bootstrap(part["hit"], s[model], s["baseline"])
-            metrics[f"{name}_{model}_minus_baseline_lo"] = lo
-            metrics[f"{name}_{model}_minus_baseline_hi"] = hi
-            print(f"  {model} - baseline PR-AUC, 95 % interval: {lo:+.3f} to {hi:+.3f}")
-    # the model to register is chosen on the validation week, never on the test period
-    best = max(("momentum", "full", "title"), key=lambda model: metrics[f"valid_ap_{model}"])
+        s = {"baseline": part["points_30"], "full": score(model, part)}
+        for m, sc in s.items():
+            ap = average_precision_score(part["hit"], sc)
+            p10 = precision_at_10(part, sc)
+            metrics[f"{name}_ap_{m}"], metrics[f"{name}_p10_{m}"] = ap, p10
+            print(f"  {m:9} PR-AUC {ap:.3f}   precision@10 per day {p10:.3f}")
+        lo, hi = bootstrap(part["hit"], s["full"], s["baseline"])
+        metrics[f"{name}_full_minus_baseline_lo"] = lo
+        metrics[f"{name}_full_minus_baseline_hi"] = hi
+        print(f"  full - baseline PR-AUC, 95 % interval: {lo:+.3f} to {hi:+.3f}")
 
     mlflow.set_experiment("hn-breakout")
     with mlflow.start_run():
@@ -138,7 +116,6 @@ def main() -> None:
             {
                 "code_version": os.environ.get("GIT_SHA", "local"),  # the training code
                 "feature_builds": ",".join(df["code_version"].unique()),  # the feature code (A3)
-                "best_on_valid": best,
             }
         )
         mlflow.log_params(
@@ -152,9 +129,5 @@ def main() -> None:
         mlflow.log_params({"rounds": ROUNDS, **PARAMS})
         mlflow.log_params({"train_stories": len(train), "train_hits": int(train["hit"].sum())})
         mlflow.log_metrics(metrics)
-        for model_name, model in (("momentum", momentum), ("full", full), ("title", title)):
-            register = "hn-breakout" if mode != "--validate" and model_name == best else None
-            mlflow.lightgbm.log_model(model, name=model_name, registered_model_name=register)
-        mlflow.sklearn.log_model(
-            words, name="title_words", serialization_format="pickle"
-        )  # inference needs the same words
+        register = "hn-breakout" if mode != "--validate" else None
+        mlflow.lightgbm.log_model(model, name="full", registered_model_name=register)

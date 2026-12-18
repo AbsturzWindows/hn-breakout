@@ -80,3 +80,15 @@ on the validation week (MLflow run `traveling-mink-63`, 7,063 stories, 273 hits)
 (learned from the training period only, words in at least 20 training stories, English stop words
 removed; fixed in advance, not tuned). The model registered with `--final` is the best of the three
 on the validation week.
+
+## 2026-12-18: One model: the full model (MS3 review A1)
+
+Only the full LightGBM model is trained and registered; the baseline stays `points_30`.
+
+- The title-words model is dropped. On the validation week it scored 0.465 against 0.469 for the
+  full model, inside the bootstrap half-width of about 0.03, and it needs a word list fitted in
+  every run that is not part of the registered model.
+- The momentum-only model is dropped. It answered whether the context features add anything,
+  and the full model scored higher on both validation weeks of MS3 (09.-15.11. and 24.-30.11.).
+- Every version of `hn-breakout` is now a LightGBM model that knows its input columns, so
+  inference passes a row of the `features` table as it is.
