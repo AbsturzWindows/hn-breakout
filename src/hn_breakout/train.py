@@ -2,9 +2,9 @@
 baseline (points at 30 min) and log everything to MLflow.
 
     hn-train --validate   the fixed periods from docs/decisions.md (2026-11-22), validation only
-    hn-train --final      also evaluate once on the test period and register the model
+    hn-train --final      also evaluate once on the test period
     hn-train --retrain    weekly: train on everything but the last 7 complete days, validate on
-                          those, register the model
+                          those, and register the model if it passes the gate
 
 Nothing is tuned.
 """
@@ -21,7 +21,7 @@ from sklearn.metrics import average_precision_score
 
 from hn_breakout import storage
 from hn_breakout.features import domain_hit_rate
-from hn_breakout.inference import score
+from hn_breakout.inference import MODEL, load_champion, score
 
 TRAIN = (date(2026, 10, 13), date(2026, 11, 8))
 VALID = (date(2026, 11, 9), date(2026, 11, 15))
@@ -47,6 +47,21 @@ PARAMS = {
     "verbosity": -1,
 }
 ROUNDS = 300
+ALERTS_PER_DAY = 10  # docs/decisions.md, 2026-10-17
+
+
+def periods(mode: str, today: date) -> tuple:
+    """Training, validation and test days (first, last) of a mode; test is None if unused."""
+    if mode == "--validate":
+        return TRAIN, VALID, None
+    if mode == "--final":
+        return TRAIN, VALID, TEST
+    if mode == "--retrain":
+        last = today - timedelta(days=3)  # newest day with all labels
+        if last <= TEST[1]:  # the test period stays untouched until the final evaluation
+            sys.exit("the weekly retrain starts after the test period (from 03.12.)")
+        return (TRAIN[0], last - timedelta(days=7)), (last - timedelta(days=6), last), None
+    sys.exit("usage: hn-train [--validate | --final | --retrain]")
 
 
 def precision_at_10(df: pd.DataFrame, score) -> float:
@@ -69,26 +84,25 @@ def bootstrap(y, model, baseline, n=1000) -> tuple[float, float]:
     return tuple(np.percentile(diffs, [2.5, 97.5]))
 
 
+def alert_threshold(score, days: int) -> float:
+    """The score of the (ALERTS_PER_DAY * days)-th best story: about 10 alerts per day."""
+    return float(np.sort(score)[::-1][ALERTS_PER_DAY * days - 1])
+
+
+def passes_gate(ap: float, lower: float, champion_ap: float | None) -> bool:
+    """Register only if the model beats the baseline (95 % interval above zero) and the
+    current champion on the same validation days (review point B1)."""
+    return lower > 0 and (champion_ap is None or ap > champion_ap)
+
+
 def main() -> None:
     mode = sys.argv[1] if len(sys.argv) > 1 else "--validate"
-    if mode == "--validate":
-        train_days, valid_days, test_days = TRAIN, VALID, None
-    elif mode == "--final":
-        train_days, valid_days, test_days = TRAIN, VALID, TEST
-    elif mode == "--retrain":
-        last = datetime.now(UTC).date() - timedelta(days=3)  # newest day with all labels
-        if last <= TEST[1]:  # the test period stays untouched until the final evaluation
-            sys.exit("the weekly retrain starts after the test period (from 03.12.)")
-        train_days = (TRAIN[0], last - timedelta(days=7))
-        valid_days = (last - timedelta(days=6), last)
-        test_days = None
-    else:
-        sys.exit("usage: hn-train [--validate | --final | --retrain]")
+    train_days, valid_days, test_days = periods(mode, datetime.now(UTC).date())
 
     df = storage.read("features", train_days[0], (test_days or valid_days)[1])
+    df["day"] = pd.to_datetime(df["time"], unit="s", utc=True).dt.date
     df["domain_hit_rate"] = domain_hit_rate(df, df)  # as of each story's prediction time (A1)
     df = df[(df["complete"] == 1) & (df["late_first_seen"] == 0)]  # incomplete or seen late
-    df["day"] = pd.to_datetime(df["time"], unit="s", utc=True).dt.date
     train = df[df["day"].between(*train_days)]
     valid = df[df["day"].between(*valid_days)]
     test = df[df["day"].between(*test_days)] if test_days else None
@@ -110,12 +124,26 @@ def main() -> None:
         metrics[f"{name}_full_minus_baseline_hi"] = hi
         print(f"  full - baseline PR-AUC, 95 % interval: {lo:+.3f} to {hi:+.3f}")
 
+    threshold = alert_threshold(score(model, valid), valid["day"].nunique())
+    register = False
+    if mode == "--retrain":
+        champion = load_champion()
+        champion_ap = None
+        if champion:
+            champion_ap = average_precision_score(valid["hit"], score(champion[0], valid))
+            metrics["valid_ap_champion"] = champion_ap
+        register = passes_gate(
+            metrics["valid_ap_full"], metrics["valid_full_minus_baseline_lo"], champion_ap
+        )
+        print(f"champion PR-AUC {champion_ap}, register: {register}")
+
     mlflow.set_experiment("hn-breakout")
     with mlflow.start_run():
         mlflow.set_tags(
             {
                 "code_version": os.environ.get("GIT_SHA", "local"),  # the training code
                 "feature_builds": ",".join(df["code_version"].unique()),  # the feature code (A3)
+                "registered": register,
             }
         )
         mlflow.log_params(
@@ -128,6 +156,14 @@ def main() -> None:
         )
         mlflow.log_params({"rounds": ROUNDS, **PARAMS})
         mlflow.log_params({"train_stories": len(train), "train_hits": int(train["hit"].sum())})
+        mlflow.log_params({"valid_stories": len(valid), "threshold": threshold})
         mlflow.log_metrics(metrics)
-        register = "hn-breakout" if mode != "--validate" else None
-        mlflow.lightgbm.log_model(model, name="full", registered_model_name=register)
+        info = mlflow.lightgbm.log_model(
+            model, name="full", registered_model_name=MODEL if register else None
+        )
+        if register:
+            client = mlflow.MlflowClient()
+            version = info.registered_model_version
+            client.set_model_version_tag(MODEL, version, "threshold", threshold)
+            client.set_registered_model_alias(MODEL, "champion", version)
+            print(f"registered {MODEL} version {version} as champion")

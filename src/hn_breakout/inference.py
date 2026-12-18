@@ -1,7 +1,24 @@
-"""Inference pipeline: score stories at 30 minutes with the registered model."""
+"""Inference pipeline: score stories at 30 minutes with the registered champion."""
+
+import mlflow
+from mlflow.exceptions import MlflowException
+
+MODEL = "hn-breakout"  # registered model name; the alias "champion" marks the one in use
 
 
 def score(model, df):
     """Probability of a hit. A LightGBM model knows its input columns, so every registered
     version takes a row of the features table as it is (review point A1)."""
     return model.predict(df[model.feature_name()])
+
+
+def load_champion():
+    """(model, version, alert threshold) of the champion, or None before the first one."""
+    try:
+        version = mlflow.MlflowClient().get_model_version_by_alias(MODEL, "champion")
+    except MlflowException as e:
+        if e.error_code != "RESOURCE_DOES_NOT_EXIST":  # e.g. DagsHub unreachable: fail, do not
+            raise  # register a new champion without comparing
+        return None
+    model = mlflow.lightgbm.load_model(f"models:/{MODEL}/{version.version}")
+    return model, version.version, float(version.tags["threshold"])

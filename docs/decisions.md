@@ -92,3 +92,12 @@ Only the full LightGBM model is trained and registered; the baseline stays `poin
   and the full model scored higher on both validation weeks of MS3 (09.-15.11. and 24.-30.11.).
 - Every version of `hn-breakout` is now a LightGBM model that knows its input columns, so
   inference passes a row of the `features` table as it is.
+
+## 2026-12-18: A gate and a champion (MS3 review B1, E3)
+
+- Only `--retrain` registers. The model is registered if the lower end of its 95 % interval
+  against the baseline is above zero and it beats the current champion on the same validation
+  days (a tie keeps the champion). It then gets the alias `champion`, which inference loads.
+- The alert threshold (2026-10-17) is computed in the same run on the validation week (the score
+  of the 70th best story of 7 days) and stored as the tag `threshold` on the registered version,
+  so it always belongs to the model in use.
