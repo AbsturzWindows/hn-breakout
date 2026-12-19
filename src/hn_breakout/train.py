@@ -17,6 +17,7 @@ import lightgbm as lgb
 import mlflow
 import numpy as np
 import pandas as pd
+import scipy.stats
 from sklearn.metrics import average_precision_score
 
 from hn_breakout import storage
@@ -71,17 +72,18 @@ def precision_at_10(df: pd.DataFrame, score) -> float:
     return top.groupby("day")["hit"].mean().mean()
 
 
-def bootstrap(y, model, baseline, n=1000) -> tuple[float, float]:
+def bootstrap(y, model, baseline) -> tuple[float, float]:
     """95 % interval of PR-AUC(model) - PR-AUC(baseline), resampling stories."""
-    rng = np.random.default_rng(0)
-    y, model, baseline = np.asarray(y), np.asarray(model), np.asarray(baseline)
-    diffs = []
-    for _ in range(n):
-        i = rng.integers(0, len(y), len(y))
-        diffs.append(
-            average_precision_score(y[i], model[i]) - average_precision_score(y[i], baseline[i])
-        )
-    return tuple(np.percentile(diffs, [2.5, 97.5]))
+    result = scipy.stats.bootstrap(
+        (np.asarray(y), np.asarray(model), np.asarray(baseline)),
+        lambda y, m, b: average_precision_score(y, m) - average_precision_score(y, b),
+        paired=True,
+        vectorized=False,
+        n_resamples=1000,
+        method="percentile",
+        random_state=0,
+    )
+    return tuple(result.confidence_interval)
 
 
 def alert_threshold(score, days: int) -> float:
@@ -101,6 +103,9 @@ def main() -> None:
 
     df = storage.read("features", train_days[0], (test_days or valid_days)[1])
     df["day"] = pd.to_datetime(df["time"], unit="s", utc=True).dt.date
+    missing = set(pd.date_range(*valid_days).date) - set(df["day"])
+    if missing:  # a daily feature build failed: do not train on a gap (review point E1)
+        sys.exit(f"no features for {sorted(missing)}, nothing trained")
     df["domain_hit_rate"] = domain_hit_rate(df, df)  # as of each story's prediction time (A1)
     df = df[(df["complete"] == 1) & (df["late_first_seen"] == 0)]  # incomplete or seen late
     train = df[df["day"].between(*train_days)]
@@ -158,6 +163,9 @@ def main() -> None:
         mlflow.log_params({"train_stories": len(train), "train_hits": int(train["hit"].sum())})
         mlflow.log_params({"valid_stories": len(valid), "threshold": threshold})
         mlflow.log_metrics(metrics)
+        # which rows the run read, per day (review point B2)
+        rows = df.groupby("day").size()
+        mlflow.log_dict({str(day): int(n) for day, n in rows.items()}, "rows_per_day.json")
         info = mlflow.lightgbm.log_model(
             model, name="full", registered_model_name=MODEL if register else None
         )

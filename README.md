@@ -28,15 +28,17 @@ always taken at the same age, and it has to beat a momentum baseline.
 | Inference | scores stories at 30 min, Streamlit UI | Cloud Run | MS4 |
 
 Data is stored as Parquet in `{STORAGE_ROOT}/{table}/date=YYYY-MM-DD/`, locally or on Google Cloud Storage:
-`snapshots`, `frontpage`, `labels`, `runs` (from the poller), `features` (one row per labelled story)
-and `history` (past stories from Algolia, for `domain_hit_rate`).
+`snapshots`, `frontpage`, `labels`, `runs` (from the poller) and `features` (one row per labelled
+story). `history` (past stories from Algolia) is kept but not used (docs/decisions.md, 2026-11-22).
 
 ```
 src/hn_breakout/
   storage.py    read/write the Parquet tables
   poll.py       the poller (HN API -> snapshots, front page, labels, run log)
   features.py   feature definitions shared by training and inference + daily feature build
-  backfill.py   past stories from Algolia -> history table
+  backfill.py   past stories from Algolia -> history table (not used)
+  train.py      training pipeline: LightGBM vs. baseline, MLflow, champion gate
+  inference.py  scoring with the registered champion
 scripts/        hit-rate estimate from Algolia, daily completeness report of the poller data
 tests/          unit tests against a fake HN API and Algolia
 docs/           proposal, milestone summaries, deployment guide
@@ -71,7 +73,7 @@ With Docker: `docker build -t hn-breakout . && docker run --rm -v "$PWD/data:/ap
 |---|---|---|
 | Poller, feature build | Cloud Run Jobs + Cloud Scheduler, deployed by `./deploy.sh` | every 5 min, daily 03:15 UTC |
 | Completeness report | GitHub Actions, `completeness.yml` (table in the run log) | daily |
-| Training | GitHub Actions, `train.yml`, logs to MLflow on DagsHub | started by hand |
+| Training | GitHub Actions, `train.yml`, logs to MLflow on DagsHub | Mondays 06:00 UTC (`--retrain`), or by hand |
 
 One-time setup and details: [docs/deploy_gcp.md](docs/deploy_gcp.md). Every deploy is recorded
 with its commit and image digest in [docs/deploys.log](docs/deploys.log).

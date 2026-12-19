@@ -101,3 +101,10 @@ Only the full LightGBM model is trained and registered; the baseline stays `poin
 - The alert threshold (2026-10-17) is computed in the same run on the validation week (the score
   of the 70th best story of 7 days) and stored as the tag `threshold` on the registered version,
   so it always belongs to the model in use.
+
+## 2026-12-18: Gaps and row counts (MS3 review E1, B2)
+
+The retrain stops without training if a day of the validation week has no features (a failed
+daily build), so a gap is never mistaken for a quiet day. Every run logs how many rows it read
+per day (`rows_per_day.json`), so a rerun that saw different data can be told apart. The
+bootstrap now uses `scipy.stats.bootstrap` instead of its own loop (same percentile method).
