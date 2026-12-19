@@ -17,8 +17,11 @@ def load_champion():
     try:
         version = mlflow.MlflowClient().get_model_version_by_alias(MODEL, "champion")
     except MlflowException as e:
-        if e.error_code != "RESOURCE_DOES_NOT_EXIST":  # e.g. DagsHub unreachable: fail, do not
-            raise  # register a new champion without comparing
+        # no champion yet: MLflow answers RESOURCE_DOES_NOT_EXIST (no registered model) or
+        # INVALID_PARAMETER_VALUE (model without the alias). Anything else, e.g. DagsHub not
+        # reachable, fails the run instead of registering a champion without comparing.
+        if e.error_code not in ("RESOURCE_DOES_NOT_EXIST", "INVALID_PARAMETER_VALUE"):
+            raise
         return None
     model = mlflow.lightgbm.load_model(f"models:/{MODEL}/{version.version}")
-    return model, version.version, float(version.tags["threshold"])
+    return model, int(version.version), float(version.tags["threshold"])
