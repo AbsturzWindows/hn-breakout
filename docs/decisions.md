@@ -121,3 +121,16 @@ bootstrap now uses `scipy.stats.bootstrap` instead of its own loop (same percent
 - Known difference to training: `domain_hit_rate` reads labels from the built `features` table,
   which ends 1-2 days before today. Live, the newest labels are therefore missing; training saw
   them. The rate is smoothed towards the overall rate (PRIOR_WEIGHT), so the effect is small.
+
+## 2026-12-20: UI and monitoring (MS4)
+
+- Inference keeps one `predictions` file per day and rewrites it at every run, like the nightly
+  `features` file; one file per run (288 a day) made two weeks of monitoring 4000 reads.
+- The UI is a Streamlit app on Cloud Run (`hn-ui`), public, with the read-only service account.
+  It shows the last 24 hours with their alerts, the deployed model version and threshold.
+- Performance monitoring: per day, precision@10 of the model against the baseline and the
+  precision of the alerts, once the outcomes are in the `features` table (about 2 days later).
+- Drift monitoring: the last 7 days of scored stories against the training data of the MS3 model
+  (13.10.-08.11.), per feature the Kolmogorov-Smirnov statistic (largest gap between the two
+  distributions); above 0.1 it is flagged. No automatic action: a flag is a reason to look, and
+  the weekly retrain already moves the training window.

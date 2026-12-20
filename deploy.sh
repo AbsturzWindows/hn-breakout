@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Deploy the pipelines: build the image from the current commit, then create or update the
-# Cloud Run jobs (poller, feature build, inference) and their schedules. Safe to re-run after every code change.
+# Cloud Run jobs (poller, feature build, inference) with their schedules, and the UI. Safe to re-run after every code change.
 # One-time setup (APIs, bucket, service accounts): docs/deploy_gcp.md
 set -euo pipefail
 
@@ -39,6 +39,12 @@ deploy hn-build-features hn-build-features 600s 2Gi "15 3 * * *" hn-build-featur
 # 2 minutes after each poller run
 deploy hn-infer hn-infer 240s 1Gi "2-59/5 * * * *" hn-infer-every-5min \
   --set-secrets=MLFLOW_TRACKING_PASSWORD=dagshub-token:latest
+
+# the UI: a public Cloud Run service with the read-only account of GitHub Actions
+gcloud run deploy hn-ui --region="$REGION" --image="$IMAGE@$DIGEST" --allow-unauthenticated \
+  --service-account="github-reader@$PROJECT.iam.gserviceaccount.com" --memory=1Gi \
+  --set-env-vars="STORAGE_ROOT=gs://$BUCKET/v1,GIT_SHA=$SHA" --command=streamlit \
+  --args=run,src/hn_breakout/app.py,--server.port=8080,--server.address=0.0.0.0,--server.headless=true
 
 echo "$(date -u +%FT%TZ) $SHA $DIGEST" >> docs/deploys.log
 echo "Deployed $SHA ($DIGEST). Commit docs/deploys.log as the record of this deploy."

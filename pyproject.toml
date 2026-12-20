@@ -11,6 +11,8 @@ dependencies = [
     "mlflow-skinny>=3.18.0",
     "pandas>=3.0.6",
     "pyarrow>=25.0.1",
+    "scipy>=1.17.1",
+    "streamlit>=1.68.0",
 ]
 
 [project.scripts]
@@ -37,5 +39,4 @@ dev = [
 ]
 train = [
     "scikit-learn>=1.9.1",
-    "scipy>=1.17.1",
 ]

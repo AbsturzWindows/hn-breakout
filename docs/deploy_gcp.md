@@ -118,7 +118,9 @@ From the repository root, with everything committed:
 ```
 
 It builds the image from the current commit, creates or updates the three jobs (poller every
-5 minutes, feature build daily at 03:15 UTC, inference every 5 minutes) and their schedules, and appends the commit and image
+5 minutes, feature build daily at 03:15 UTC, inference every 5 minutes) and their schedules, deploys
+the UI as the public Cloud Run service `hn-ui` (read-only on the bucket; its address:
+`gcloud run services describe hn-ui --region=$REGION --format='value(status.url)'`), and appends the commit and image
 digest to `docs/deploys.log`; commit that file as the record of the deploy. The jobs get the
 commit as `GIT_SHA`, and the feature build writes it into every file (`code_version`).
 
