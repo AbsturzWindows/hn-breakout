@@ -41,7 +41,7 @@ src/hn_breakout/
   inference.py  scoring with the registered champion
 scripts/        hit-rate estimate from Algolia, daily completeness report of the poller data
 tests/          unit tests against a fake HN API and Algolia
-docs/           proposal, milestone summaries, deployment guide
+docs/           proposal, milestone summaries, deployment guide, data card
 ```
 
 ## Run locally
