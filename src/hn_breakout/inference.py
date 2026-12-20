@@ -85,5 +85,7 @@ def predict(now: datetime, root: str = storage.ROOT) -> None:
 
 
 def main() -> None:
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    # INFO for our own lines only; the bucket library logs every file it opens
+    logging.basicConfig(level=logging.WARNING, format="%(asctime)s %(levelname)s %(message)s")
+    log.setLevel(logging.INFO)
     predict(datetime.now(UTC))

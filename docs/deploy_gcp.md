@@ -96,16 +96,18 @@ If a `gcloud services enable` call fails with `429 Quota exceeded`, add `--billi
 ## 4b. DagsHub token for inference (once)
 
 The inference job loads the champion from MLflow on DagsHub. Its token lives in Secret Manager,
-never in the repository; paste it when the second command waits, then press Ctrl+D.
+never in the repository. `read -s` asks for it without showing it or keeping it in the shell
+history; `printf` stores it without a line break (a stored line break makes DagsHub answer 401).
 
 ```bash
 gcloud services enable secretmanager.googleapis.com
-gcloud secrets create dagshub-token --data-file=-
+read -s -p "DagsHub token: " T && printf '%s' "$T" | gcloud secrets create dagshub-token --data-file=- && unset T
 gcloud secrets add-iam-policy-binding dagshub-token \
   --member="serviceAccount:$SA" --role=roles/secretmanager.secretAccessor
 ```
 
-A new token later: `gcloud secrets versions add dagshub-token --data-file=-` (jobs read `latest`).
+A new token later: the same `read`, with `gcloud secrets versions add dagshub-token` instead of
+`create` (the job reads `latest` at every run, no redeploy needed).
 
 ## 5. Deploy (after every code change)
 
