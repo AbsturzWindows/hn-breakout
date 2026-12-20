@@ -2,8 +2,9 @@
 
 main() runs every 5 minutes (Cloud Run Job, after the poller). It scores every story that is at
 least 30 minutes old and has no prediction yet, with the same feature code as training
-(features.py), and appends the stories with their features and scores to the `predictions`
-table. Stories up to WINDOW old are still scored, so a failed run is caught up by the next one.
+(features.py), and adds the stories with their features and scores to the `predictions` table
+(one file per day, rewritten by each run). Stories up to WINDOW old are still scored, so a failed
+run is caught up by the next one.
 """
 
 import logging
@@ -12,6 +13,7 @@ import sys
 from datetime import UTC, date, datetime, timedelta
 
 import mlflow
+import pandas as pd
 from mlflow.exceptions import MlflowException
 
 from hn_breakout import storage
@@ -46,14 +48,14 @@ def load_champion():
 
 
 def predict(now: datetime, root: str = storage.ROOT) -> None:
-    """Score the stories that are due at `now` and append them to `predictions`."""
+    """Score the stories that are due at `now` and add them to today's `predictions` file."""
     since = now - WINDOW - timedelta(seconds=PREDICTION_AGE)  # snapshots of the oldest due story
     stories = story_features(storage.read("snapshots", since, now.date(), root))
     if stories.empty:
         return
     now_s = int(now.timestamp())
     due = stories["time"].between(now_s - WINDOW.total_seconds(), now_s - PREDICTION_AGE)
-    done = storage.read("predictions", now - WINDOW, now.date(), root)
+    done = storage.read("predictions", (now - WINDOW).date(), now.date(), root)
     if not done.empty:
         due &= ~stories["story_id"].isin(done["story_id"])
     # like training: stories with a missing checkpoint or seen late are not scored
@@ -75,7 +77,10 @@ def predict(now: datetime, root: str = storage.ROOT) -> None:
         predicted_at=now_s,
         code_version=os.environ.get("GIT_SHA", "local"),
     )
-    storage.write("predictions", stories, now, root)  # with its features, for monitoring
+    # one file per day (like `features`), so the UI reads two weeks from 14 files, not 4000
+    midnight = datetime.combine(now.date(), datetime.min.time(), UTC)
+    today = done[done["predicted_at"] >= midnight.timestamp()] if not done.empty else done
+    storage.write("predictions", pd.concat([today, stories]), midnight, root)
     log.info(
         "scored %d stories with version %d, %d alerts",
         len(stories),

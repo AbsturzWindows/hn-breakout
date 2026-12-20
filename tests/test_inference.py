@@ -51,7 +51,8 @@ def test_each_due_story_is_scored_once_with_the_champion(tmp_path, monkeypatch):
     root = str(tmp_path / "data")
     now = datetime(2026, 12, 19, 12, 0, tzinfo=UTC)
     t = int(now.timestamp())
-    stories = {1: t - 40 * 60, 2: t - 10 * 60, 3: t - 3 * 3600}  # due, too young, too old
+    # due now, too young, too old, due at the next run
+    stories = {1: t - 40 * 60, 2: t - 10 * 60, 3: t - 3 * 3600, 4: t - 28 * 60}
     snaps = pd.DataFrame(
         [
             {
@@ -67,7 +68,7 @@ def test_each_due_story_is_scored_once_with_the_champion(tmp_path, monkeypatch):
             }
             for i, posted in stories.items()
             for age in range(300, 2101, 300)
-            if posted + age <= t
+            if posted + age <= t + 300  # the snapshots of both runs
         ]
     )
     storage.write("snapshots", snaps, now.replace(hour=11), root)
@@ -80,5 +81,8 @@ def test_each_due_story_is_scored_once_with_the_champion(tmp_path, monkeypatch):
     first = storage.read("predictions", now.date(), now.date(), root)
     assert first["story_id"].tolist() == [1]
     assert first[["model_version", "alert"]].iloc[0].tolist() == [1, 1]
-    predict(now.replace(minute=5), root)  # the next run finds nothing new
-    assert storage.read("predictions", now.date(), now.date(), root).equals(first)
+    predict(now.replace(minute=5), root)  # the next run adds only story 4
+    second = storage.read("predictions", now.date(), now.date(), root)
+    assert second["story_id"].tolist() == [1, 4]
+    assert second.iloc[[0]].equals(first)
+    assert len(list((tmp_path / "data/predictions").glob("*/*.parquet"))) == 1  # one per day
