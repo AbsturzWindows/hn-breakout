@@ -82,7 +82,8 @@ def predict(now: datetime, root: str = storage.ROOT) -> None:
     # one file per day (like `features`), so the UI reads two weeks from 14 files, not 4000
     midnight = datetime.combine(now.date(), datetime.min.time(), UTC)
     today = done[done["predicted_at"] >= midnight.timestamp()] if not done.empty else done
-    storage.write("predictions", pd.concat([today, stories]), midnight, root)
+    day = pd.concat([today, stories]).drop_duplicates("story_id")  # each story once, even if
+    storage.write("predictions", day, midnight, root)  # an old per-run file is still there
     log.info(
         "scored %d stories with version %d, %d alerts",
         len(stories),
