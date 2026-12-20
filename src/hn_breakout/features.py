@@ -32,7 +32,7 @@ def domain_of(url) -> str:
     return urlparse(url).netloc.lower().removeprefix("www.") or "self"
 
 
-def value_at(snaps: pd.DataFrame, age: int, col: str):
+def value_at(snaps: pd.DataFrame, age: int, col: str) -> float | None:
     """Value from the last snapshot at or before `age`, or None if that snapshot is too old."""
     before = snaps[snaps["age_s"] <= age]
     if before.empty or age - before["age_s"].iloc[-1] > MAX_STALENESS:

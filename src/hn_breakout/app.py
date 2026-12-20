@@ -45,13 +45,13 @@ live, monitoring = st.tabs(["Live", "Monitoring"])
 
 with live:
     recent = pred[pred["time"] >= now.timestamp() - 86400].sort_values("score", ascending=False)
-    st.subheader(f"Last 24 hours: {recent['alert'].sum()} alerts among {len(recent)} stories")
+    st.subheader(f"Last 24 hours: {len(recent)} stories, alerts: {recent['alert'].sum()}")
     table = recent.assign(
-        posted=pd.to_datetime(recent["time"], unit="s"),
+        **{"posted (UTC)": pd.to_datetime(recent["time"], unit="s")},
         link="https://news.ycombinator.com/item?id=" + recent["story_id"].astype(str),
     )
     st.dataframe(
-        table[["alert", "score", "title", "points_30", "comments_30", "posted", "link"]],
+        table[["alert", "score", "title", "points_30", "comments_30", "posted (UTC)", "link"]],
         column_config={
             "link": st.column_config.LinkColumn(display_text="open"),
             "alert": st.column_config.CheckboxColumn(),

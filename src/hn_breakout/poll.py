@@ -29,7 +29,7 @@ CATCH_UP = 2 * 3600
 FRONTPAGE_SIZE = 30
 
 
-def get(http: httpx.Client, path: str, retries: int = 3):
+def get(http: httpx.Client, path: str, retries: int = 3) -> dict | list | None:
     """GET {API}/{path}.json, retrying network errors and bad statuses. None if all attempts fail."""
     for attempt in range(retries):
         try:

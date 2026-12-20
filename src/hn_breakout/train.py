@@ -18,6 +18,7 @@ import mlflow
 import numpy as np
 import pandas as pd
 import scipy.stats
+from numpy.typing import ArrayLike
 from sklearn.metrics import average_precision_score
 
 from hn_breakout import storage
@@ -51,7 +52,10 @@ ROUNDS = 300
 ALERTS_PER_DAY = 10  # docs/decisions.md, 2026-10-17
 
 
-def periods(mode: str, today: date) -> tuple:
+Period = tuple[date, date]
+
+
+def periods(mode: str, today: date) -> tuple[Period, Period, Period | None]:
     """Training, validation and test days (first, last) of a mode; test is None if unused."""
     if mode == "--validate":
         return TRAIN, VALID, None
@@ -65,14 +69,14 @@ def periods(mode: str, today: date) -> tuple:
     sys.exit("usage: hn-train [--validate | --final | --retrain]")
 
 
-def precision_at_10(df: pd.DataFrame, score) -> float:
+def precision_at_10(df: pd.DataFrame, score: ArrayLike) -> float:
     """The daily top 10 (docs/decisions.md, B2): share of hits among each day's 10 highest
     scores, averaged over the days."""
     top = df.assign(score=score).sort_values("score", ascending=False).groupby("day").head(10)
     return top.groupby("day")["hit"].mean().mean()
 
 
-def bootstrap(y, model, baseline) -> tuple[float, float]:
+def bootstrap(y: ArrayLike, model: ArrayLike, baseline: ArrayLike) -> tuple[float, float]:
     """95 % interval of PR-AUC(model) - PR-AUC(baseline), resampling stories."""
     result = scipy.stats.bootstrap(
         (np.asarray(y), np.asarray(model), np.asarray(baseline)),
@@ -86,7 +90,7 @@ def bootstrap(y, model, baseline) -> tuple[float, float]:
     return tuple(result.confidence_interval)
 
 
-def alert_threshold(score, days: int) -> float:
+def alert_threshold(score: ArrayLike, days: int) -> float:
     """The score of the (ALERTS_PER_DAY * days)-th best story: about 10 alerts per day."""
     return float(np.sort(score)[::-1][ALERTS_PER_DAY * days - 1])
 

@@ -12,7 +12,9 @@ import os
 import sys
 from datetime import UTC, date, datetime, timedelta
 
+import lightgbm as lgb
 import mlflow
+import numpy as np
 import pandas as pd
 from mlflow.exceptions import MlflowException
 
@@ -26,13 +28,13 @@ WINDOW = timedelta(hours=2)
 FIRST_DAY = date(2026, 10, 13)  # labels for domain_hit_rate from here on, as in training
 
 
-def score(model, df):
+def score(model: lgb.Booster, df: pd.DataFrame) -> np.ndarray:
     """Probability of a hit. A LightGBM model knows its input columns, so every registered
     version takes a row of the features table as it is (review point A1)."""
     return model.predict(df[model.feature_name()])
 
 
-def load_champion():
+def load_champion() -> tuple[lgb.Booster, int, float] | None:
     """(model, version, alert threshold) of the champion, or None before the first one."""
     try:
         version = mlflow.MlflowClient().get_model_version_by_alias(MODEL, "champion")
