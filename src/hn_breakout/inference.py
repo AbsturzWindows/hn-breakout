@@ -1,9 +1,27 @@
-"""Inference pipeline: score stories at 30 minutes with the registered champion."""
+"""Inference pipeline: score stories at 30 minutes with the registered champion.
+
+main() runs every 5 minutes (Cloud Run Job, after the poller). It scores every story that is at
+least 30 minutes old and has no prediction yet, with the same feature code as training
+(features.py), and appends the stories with their features and scores to the `predictions`
+table. Stories up to WINDOW old are still scored, so a failed run is caught up by the next one.
+"""
+
+import logging
+import os
+import sys
+from datetime import UTC, date, datetime, timedelta
 
 import mlflow
 from mlflow.exceptions import MlflowException
 
+from hn_breakout import storage
+from hn_breakout.features import PREDICTION_AGE, domain_hit_rate, story_features
+
+log = logging.getLogger(__name__)
+
 MODEL = "hn-breakout"  # registered model name; the alias "champion" marks the one in use
+WINDOW = timedelta(hours=2)
+FIRST_DAY = date(2026, 10, 13)  # labels for domain_hit_rate from here on, as in training
 
 
 def score(model, df):
@@ -25,3 +43,47 @@ def load_champion():
         return None
     model = mlflow.lightgbm.load_model(f"models:/{MODEL}/{version.version}")
     return model, int(version.version), float(version.tags["threshold"])
+
+
+def predict(now: datetime, root: str = storage.ROOT) -> None:
+    """Score the stories that are due at `now` and append them to `predictions`."""
+    since = now - WINDOW - timedelta(seconds=PREDICTION_AGE)  # snapshots of the oldest due story
+    stories = story_features(storage.read("snapshots", since, now.date(), root))
+    if stories.empty:
+        return
+    now_s = int(now.timestamp())
+    due = stories["time"].between(now_s - WINDOW.total_seconds(), now_s - PREDICTION_AGE)
+    done = storage.read("predictions", now - WINDOW, now.date(), root)
+    if not done.empty:
+        due &= ~stories["story_id"].isin(done["story_id"])
+    # like training: stories with a missing checkpoint or seen late are not scored
+    stories = stories[due & (stories["complete"] == 1) & (stories["late_first_seen"] == 0)]
+    if stories.empty:
+        return
+
+    labelled = storage.read("features", FIRST_DAY, now.date(), root)
+    stories = stories.assign(domain_hit_rate=domain_hit_rate(stories, labelled))
+    champion = load_champion()
+    if champion is None:
+        sys.exit("no champion registered yet")
+    model, version, threshold = champion
+    stories = stories.assign(score=score(model, stories))
+    stories = stories.assign(
+        alert=(stories["score"] >= threshold).astype(int),
+        threshold=threshold,
+        model_version=version,
+        predicted_at=now_s,
+        code_version=os.environ.get("GIT_SHA", "local"),
+    )
+    storage.write("predictions", stories, now, root)  # with its features, for monitoring
+    log.info(
+        "scored %d stories with version %d, %d alerts",
+        len(stories),
+        version,
+        stories["alert"].sum(),
+    )
+
+
+def main() -> None:
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    predict(datetime.now(UTC))

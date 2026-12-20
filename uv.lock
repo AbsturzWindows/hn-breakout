@@ -1015,6 +1015,8 @@ source = { editable = "." }
 dependencies = [
     { name = "gcsfs" },
     { name = "httpx" },
+    { name = "lightgbm" },
+    { name = "mlflow-skinny" },
     { name = "pandas" },
     { name = "pyarrow" },
 ]
@@ -1025,8 +1027,6 @@ dev = [
     { name = "ruff" },
 ]
 train = [
-    { name = "lightgbm" },
-    { name = "mlflow-skinny" },
     { name = "scikit-learn" },
     { name = "scipy", version = "1.17.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
     { name = "scipy", version = "1.18.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
@@ -1036,6 +1036,8 @@ train = [
 requires-dist = [
     { name = "gcsfs", specifier = ">=2026.10.0" },
     { name = "httpx", specifier = ">=0.28.1" },
+    { name = "lightgbm", specifier = ">=4.7.0" },
+    { name = "mlflow-skinny", specifier = ">=3.18.0" },
     { name = "pandas", specifier = ">=3.0.6" },
     { name = "pyarrow", specifier = ">=25.0.1" },
 ]
@@ -1046,8 +1048,6 @@ dev = [
     { name = "ruff", specifier = ">=0.16.10" },
 ]
 train = [
-    { name = "lightgbm", specifier = ">=4.7.0" },
-    { name = "mlflow-skinny", specifier = ">=3.18.0" },
     { name = "scikit-learn", specifier = ">=1.9.1" },
     { name = "scipy", specifier = ">=1.17.1" },
 ]

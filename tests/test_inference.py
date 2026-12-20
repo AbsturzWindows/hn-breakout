@@ -23,3 +23,62 @@ def test_no_champion_before_the_first_alias(tmp_path, monkeypatch):
     mlflow.MlflowClient().set_model_version_tag(MODEL, "1", "threshold", 0.5)
     mlflow.MlflowClient().set_registered_model_alias(MODEL, "champion", "1")
     assert load_champion()[1:] == (1, 0.5)
+
+
+def test_each_due_story_is_scored_once_with_the_champion(tmp_path, monkeypatch):
+    from datetime import UTC, datetime
+
+    from hn_breakout import storage
+    from hn_breakout.inference import predict
+    from hn_breakout.train import FULL
+
+    monkeypatch.setenv("MLFLOW_ALLOW_FILE_STORE", "true")
+    mlflow.set_tracking_uri(f"file://{tmp_path}/mlruns")
+    rng = np.random.default_rng(0)
+    df = pd.DataFrame(rng.random((200, len(FULL))), columns=FULL)
+    model = lgb.train(
+        {"objective": "binary", "verbosity": -1},
+        lgb.Dataset(df, (df["points_30"] > 0.5).astype(int)),
+        5,
+    )
+    mlflow.set_experiment("test")
+    with mlflow.start_run():
+        mlflow.lightgbm.log_model(model, name="full", registered_model_name=MODEL)
+    client = mlflow.MlflowClient()
+    client.set_model_version_tag(MODEL, "1", "threshold", 0.0)  # every score is an alert
+    client.set_registered_model_alias(MODEL, "champion", "1")
+
+    root = str(tmp_path / "data")
+    now = datetime(2026, 12, 19, 12, 0, tzinfo=UTC)
+    t = int(now.timestamp())
+    stories = {1: t - 40 * 60, 2: t - 10 * 60, 3: t - 3 * 3600}  # due, too young, too old
+    snaps = pd.DataFrame(
+        [
+            {
+                "story_id": i,
+                "time": posted,
+                "age_s": age,
+                "score": age // 60,
+                "descendants": 1,
+                "karma": 100,
+                "user_created": posted - 86400,
+                "title": "Show HN: x",
+                "url": "https://example.com/a",
+            }
+            for i, posted in stories.items()
+            for age in range(300, 2101, 300)
+            if posted + age <= t
+        ]
+    )
+    storage.write("snapshots", snaps, now.replace(hour=11), root)
+    labelled = pd.DataFrame(
+        {"domain": ["example.com"], "hit": [1], "labeled_at": [t - 86400], "time": [t - 2 * 86400]}
+    )
+    storage.write("features", labelled, now.replace(hour=0), root)
+
+    predict(now, root)
+    first = storage.read("predictions", now.date(), now.date(), root)
+    assert first["story_id"].tolist() == [1]
+    assert first[["model_version", "alert"]].iloc[0].tolist() == [1, 1]
+    predict(now.replace(minute=5), root)  # the next run finds nothing new
+    assert storage.read("predictions", now.date(), now.date(), root).equals(first)

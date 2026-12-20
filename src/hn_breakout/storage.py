@@ -24,11 +24,17 @@ def write(table: str, df: pd.DataFrame, ts: datetime, root: str = ROOT) -> None:
 
 
 def read(table: str, start: date, end: date, root: str = ROOT) -> pd.DataFrame:
-    """All rows of a table from start to end (inclusive). Empty frame if there are none."""
+    """All rows of a table from start to end (inclusive). Empty frame if there are none.
+    If start is a datetime, files written before it are skipped (inference reads the last hours)."""
     fs, base = fsspec.core.url_to_fs(root)
+    first = f"{start:%Y-%m-%d/%H%M%S}" if isinstance(start, datetime) else ""
+    if isinstance(start, datetime):
+        start = start.date()
     frames = []
     for i in range((end - start).days + 1):
         for path in sorted(fs.glob(f"{base}/{table}/date={start + timedelta(i)}/*.parquet")):
+            if path.split("date=")[-1] < first:
+                continue
             with fs.open(path, "rb") as f:
                 frames.append(pd.read_parquet(f))
     return pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()

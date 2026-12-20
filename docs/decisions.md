@@ -108,3 +108,16 @@ The retrain stops without training if a day of the validation week has no featur
 daily build), so a gap is never mistaken for a quiet day. Every run logs how many rows it read
 per day (`rows_per_day.json`), so a rerun that saw different data can be told apart. The
 bootstrap now uses `scipy.stats.bootstrap` instead of its own loop (same percentile method).
+
+## 2026-12-19: Inference every 5 minutes (MS4)
+
+- A separate Cloud Run job (`hn-infer`) runs 2 minutes after each poller run. It scores every
+  story that is at least 30 minutes old and has no prediction yet, with the same code as the
+  feature build (`story_features`, `domain_hit_rate`). Stories up to 2 hours old are still
+  scored, so a failed run is caught up by the next one; each story is scored once.
+- Like training, stories with a missing checkpoint or seen late are not scored.
+- Each run loads the `champion` and its `threshold` from the registry and stores the model
+  version with every prediction, so the deployed version is always known.
+- Known difference to training: `domain_hit_rate` reads labels from the built `features` table,
+  which ends 1-2 days before today. Live, the newest labels are therefore missing; training saw
+  them. The rate is smoothed towards the overall rate (PRIOR_WEIGHT), so the effect is small.
