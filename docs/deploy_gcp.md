@@ -1,7 +1,8 @@
-# Deploying the feature pipeline on Google Cloud
+# Deploying the pipelines on Google Cloud
 
-The poller runs as a **Cloud Run Job**, started every 5 minutes by **Cloud Scheduler**, and the
-feature build as a second job, once a day. Data goes to a **Cloud Storage bucket** as
+The poller runs as a **Cloud Run Job**, started every 5 minutes by **Cloud Scheduler**, the
+feature build as a second job, once a day, and inference as a third job, 2 minutes after each
+poller run. Data goes to a **Cloud Storage bucket** as
 date-partitioned Parquet files. GitHub Actions reads the bucket for training and the daily
 completeness report.
 
@@ -92,6 +93,20 @@ In GitHub (Settings → Secrets and variables → Actions), the variables `GCP_W
 
 If a `gcloud services enable` call fails with `429 Quota exceeded`, add `--billing-project=$PROJECT`.
 
+## 4b. DagsHub token for inference (once)
+
+The inference job loads the champion from MLflow on DagsHub. Its token lives in Secret Manager,
+never in the repository; paste it when the second command waits, then press Ctrl+D.
+
+```bash
+gcloud services enable secretmanager.googleapis.com
+gcloud secrets create dagshub-token --data-file=-
+gcloud secrets add-iam-policy-binding dagshub-token \
+  --member="serviceAccount:$SA" --role=roles/secretmanager.secretAccessor
+```
+
+A new token later: `gcloud secrets versions add dagshub-token --data-file=-` (jobs read `latest`).
+
 ## 5. Deploy (after every code change)
 
 From the repository root, with everything committed:
@@ -100,8 +115,8 @@ From the repository root, with everything committed:
 ./deploy.sh
 ```
 
-It builds the image from the current commit, creates or updates both jobs (poller every
-5 minutes, feature build daily at 03:15 UTC) and their schedules, and appends the commit and image
+It builds the image from the current commit, creates or updates the three jobs (poller every
+5 minutes, feature build daily at 03:15 UTC, inference every 5 minutes) and their schedules, and appends the commit and image
 digest to `docs/deploys.log`; commit that file as the record of the deploy. The jobs get the
 commit as `GIT_SHA`, and the feature build writes it into every file (`code_version`).
 
@@ -122,6 +137,9 @@ gcloud run jobs execute hn-build-features --region=$REGION \
 gcloud run jobs executions list --job=hn-poll --region=$REGION --limit=10
 # files written today
 gcloud storage ls gs://$BUCKET/v1/snapshots/date=$(date -u +%F)/ | wc -l
+# inference: last executions and today's prediction files
+gcloud run jobs executions list --job=hn-infer --region=$REGION --limit=10
+gcloud storage ls gs://$BUCKET/v1/predictions/date=$(date -u +%F)/ | wc -l
 ```
 
 Each run also writes a row to `runs/` with counts, failed requests and errors,
@@ -131,4 +149,5 @@ which is the basis for monitoring later on.
 
 ```bash
 gcloud scheduler jobs pause hn-poll-every-5min --location=$REGION
+gcloud scheduler jobs pause hn-infer-every-5min --location=$REGION
 ```
