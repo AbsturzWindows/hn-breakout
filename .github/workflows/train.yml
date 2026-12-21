@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "validate: fixed periods · final: test period once, register (01.12.) · retrain: last 7 days, register"
+        description: "validate: fixed periods · final: also the test period (used once, 01.12.) · retrain: last 7 days, registers past the gate"
         type: choice
         options: [validate, final, retrain]
         default: validate

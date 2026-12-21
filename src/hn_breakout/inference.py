@@ -80,7 +80,7 @@ def predict(now: datetime, root: str = storage.ROOT) -> None:
         code_version=os.environ.get("GIT_SHA", "local"),
     )
     # one file per day (like `features`), so the UI reads two weeks from 14 files, not 4000
-    midnight = datetime.combine(now.date(), datetime.min.time(), UTC)
+    midnight = now.replace(hour=0, minute=0, second=0, microsecond=0)
     today = done[done["predicted_at"] >= midnight.timestamp()] if not done.empty else done
     day = pd.concat([today, stories]).drop_duplicates("story_id")  # each story once, even if
     storage.write("predictions", day, midnight, root)  # an old per-run file is still there

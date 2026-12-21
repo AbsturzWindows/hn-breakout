@@ -29,15 +29,8 @@ TRAIN = (date(2026, 10, 13), date(2026, 11, 8))
 VALID = (date(2026, 11, 9), date(2026, 11, 15))
 TEST = (date(2026, 11, 16), date(2026, 11, 29))
 
-MOMENTUM = [
-    "points_10",
-    "points_20",
-    "points_30",
-    "gain_20_30",
-    "comments_30",
-    "comments_per_point",
-]
-FULL = MOMENTUM + [
+FULL = [
+    "points_10", "points_20", "points_30", "gain_20_30", "comments_30", "comments_per_point",
     "hour_utc", "weekday", "n_concurrent", "is_show_hn", "is_ask_hn", "has_url", "title_len",
     "has_number", "has_question_mark", "karma", "account_age_days", "domain_hit_rate",
 ]  # fmt: skip

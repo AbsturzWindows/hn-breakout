@@ -49,7 +49,7 @@ docs/           proposal, milestone summaries, deployment guide, data card
 Needs [uv](https://docs.astral.sh/uv/).
 
 ```bash
-uv sync
+uv sync --all-groups        # with the training and test tools
 uv run hn-poll              # one poller run, writes to ./data
 uv run hn-build-features    # feature tables for the last 3 days
 uv run pytest

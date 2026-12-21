@@ -18,7 +18,7 @@ written only through `src/hn_breakout/storage.py`. Locally `./data/` with the sa
 | `history` | backfill (once) | story 15.07.-12.10. from Algolia | not used: measured as biased (decisions.md, 2026-11-22) |
 
 **Label:** `hit = 1` if `final_score >= 100`. About 3 % of stories are hits (validation week
-09.-15.12.: 263 of 7,843).
+10.-16.12.: 263 of 7,843).
 
 **Known gaps and limits**
 

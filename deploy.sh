@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Deploy the pipelines: build the image from the current commit, then create or update the
-# Cloud Run jobs (poller, feature build, inference) with their schedules, and the UI. Safe to re-run after every code change.
+# Cloud Run jobs (poller, feature build, inference) with their schedules, and the UI.
+# Safe to re-run after every code change.
 # One-time setup (APIs, bucket, service accounts): docs/deploy_gcp.md
 set -euo pipefail
 

@@ -15,7 +15,7 @@ from scipy.stats import ks_2samp
 from hn_breakout import storage
 
 DAYS = 14  # monitoring window
-REFERENCE = (date(2026, 10, 13), date(2026, 11, 8))  # training period of the MS3 model
+REFERENCE = (date(2026, 10, 13), date(2026, 11, 8))  # part of every model's training data
 DRIFT = ["points_30", "gain_20_30", "comments_30", "karma", "hour_utc", "n_concurrent"]
 DRIFT_LIMIT = 0.1  # KS statistic: the two distributions differ by more than 10 percentage points
 
@@ -65,6 +65,8 @@ with monitoring:
         load("features", now.date() - timedelta(days=DAYS), now.date())[["story_id", "hit"]]
     )
     known["day"] = pd.to_datetime(known["time"], unit="s").dt.date
+    # yesterday is left out: the nightly build has only the labels of its first hours
+    known = known[known["day"] <= now.date() - timedelta(days=2)]
     days = known.groupby("day").apply(
         lambda d: pd.Series(
             {
@@ -76,6 +78,7 @@ with monitoring:
                 "alerts": d["alert"].sum(),
                 "stories": len(d),
                 "hit rate": d["hit"].mean(),
+                "model version": d["model_version"].max(),
             }
         )
     )
