@@ -5,6 +5,7 @@ root is a local folder (default ./data) or a bucket like gs://my-bucket/v1.
 
 import os
 from datetime import date, datetime, timedelta
+from io import BytesIO
 
 import fsspec
 import pandas as pd
@@ -30,11 +31,11 @@ def read(table: str, start: date, end: date, root: str = ROOT) -> pd.DataFrame:
     first = f"{start:%Y-%m-%d/%H%M%S}" if isinstance(start, datetime) else ""
     if isinstance(start, datetime):
         start = start.date()
-    frames = []
+    paths = []
     for i in range((end - start).days + 1):
-        for path in sorted(fs.glob(f"{base}/{table}/date={start + timedelta(i)}/*.parquet")):
-            if path.split("date=")[-1] < first:
-                continue
-            with fs.open(path, "rb") as f:
-                frames.append(pd.read_parquet(f))
-    return pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
+        paths += sorted(fs.glob(f"{base}/{table}/date={start + timedelta(i)}/*.parquet"))
+    paths = [p for p in paths if p.split("date=")[-1] >= first]
+    if not paths:
+        return pd.DataFrame()
+    files = fs.cat(paths)  # {path: bytes}, fetched in parallel from a bucket
+    return pd.concat([pd.read_parquet(BytesIO(files[p])) for p in paths], ignore_index=True)

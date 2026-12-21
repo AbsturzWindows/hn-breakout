@@ -157,6 +157,7 @@ def main() -> None:
             }
         )
         mlflow.log_params({"rounds": ROUNDS, **PARAMS})
+        mlflow.log_artifact(__file__)  # periods, features and parameters are its constants (E4)
         mlflow.log_params({"train_stories": len(train), "train_hits": int(train["hit"].sum())})
         mlflow.log_params({"valid_stories": len(valid), "threshold": threshold})
         mlflow.log_metrics(metrics)
