@@ -134,3 +134,11 @@ bootstrap now uses `scipy.stats.bootstrap` instead of its own loop (same percent
   (13.10.-08.11.), per feature the Kolmogorov-Smirnov statistic (largest gap between the two
   distributions); above 0.1 it is flagged. No automatic action: a flag is a reason to look, and
   the weekly retrain already moves the training window.
+
+## 2026-12-21: Files are read in parallel; parameters as an artifact (MS3 review E4)
+
+- `storage.read` fetches all files of a table with one `fs.cat` call instead of opening them one by
+  one. The daily completeness report reads about 2000 small files per table; it took 29.5 minutes
+  on 21.12., with a time limit of 30.
+- No separate config file (E4): periods, features and parameters stay constants at the top of
+  `train.py`, which is one file already, and every run logs that file as an artifact.
