@@ -161,9 +161,10 @@ def main() -> None:
         mlflow.log_params({"train_stories": len(train), "train_hits": int(train["hit"].sum())})
         mlflow.log_params({"valid_stories": len(valid), "threshold": threshold})
         mlflow.log_metrics(metrics)
-        # which rows the run read, per day (review point B2)
-        rows = df.groupby("day").size()
-        mlflow.log_dict({str(day): int(n) for day, n in rows.items()}, "rows_per_day.json")
+        # what the run read: rows per day and a hash of their values (review point B2)
+        df["hash"] = pd.util.hash_pandas_object(df[["story_id", "hit", *FULL]], index=False)
+        per_day = df.groupby("day")["hash"].agg(rows="size", hash="sum")
+        mlflow.log_text(per_day.to_csv(), "data_per_day.csv")
         info = mlflow.lightgbm.log_model(
             model, name="full", registered_model_name=MODEL if register else None
         )

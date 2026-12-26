@@ -1,9 +1,12 @@
+from datetime import UTC, datetime
+
 import lightgbm as lgb
 import mlflow
 import numpy as np
 import pandas as pd
+import pytest
 
-from hn_breakout.inference import MODEL, load_champion
+from hn_breakout.inference import MODEL, load_champion, predict
 
 
 def test_no_champion_before_the_first_alias(tmp_path, monkeypatch):
@@ -26,10 +29,7 @@ def test_no_champion_before_the_first_alias(tmp_path, monkeypatch):
 
 
 def test_each_due_story_is_scored_once_with_the_champion(tmp_path, monkeypatch):
-    from datetime import UTC, datetime
-
     from hn_breakout import storage
-    from hn_breakout.inference import predict
     from hn_breakout.train import FULL
 
     monkeypatch.setenv("MLFLOW_ALLOW_FILE_STORE", "true")
@@ -86,3 +86,8 @@ def test_each_due_story_is_scored_once_with_the_champion(tmp_path, monkeypatch):
     assert second["story_id"].tolist() == [1, 4]
     assert second.iloc[[0]].equals(first)
     assert len(list((tmp_path / "data/predictions").glob("*/*.parquet"))) == 1  # one per day
+
+
+def test_a_silent_poller_stops_inference_with_a_clear_message(tmp_path):
+    with pytest.raises(SystemExit, match="is the poller running"):
+        predict(datetime(2026, 12, 26, tzinfo=UTC), str(tmp_path))

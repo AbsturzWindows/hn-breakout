@@ -105,7 +105,7 @@ src/hn_breakout/
   inference.py  scoring with the registered champion -> predictions
   app.py        Streamlit UI and monitoring
   backfill.py   past stories from Algolia -> history table (not used: decisions.md, 2026-11-22)
-scripts/        daily completeness report, two one-time data checks
+scripts/        daily completeness report, one-time data checks
 tests/          unit tests against a fake HN API and Algolia
 docs/           proposal, milestone summaries, decisions, data card, deployment guide
 ```

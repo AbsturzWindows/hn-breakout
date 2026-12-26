@@ -52,7 +52,10 @@ def load_champion() -> tuple[lgb.Booster, int, float] | None:
 def predict(now: datetime, root: str = storage.ROOT) -> None:
     """Score the stories that are due at `now` and add them to today's `predictions` file."""
     since = now - WINDOW - timedelta(seconds=PREDICTION_AGE)  # snapshots of the oldest due story
-    stories = story_features(storage.read("snapshots", since, now.date(), root))
+    snapshots = storage.read("snapshots", since, now.date(), root)
+    if snapshots.empty:
+        sys.exit("no snapshots in the last 2.5 hours, is the poller running?")
+    stories = story_features(snapshots)
     if stories.empty:
         return
     now_s = int(now.timestamp())

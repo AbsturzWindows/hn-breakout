@@ -41,6 +41,9 @@ st.caption(
     f"Model: hn-breakout version {last['model_version']} (champion in MLflow), alert threshold "
     f"{last['threshold']:.3f}. Last scored: {pd.Timestamp(last['predicted_at'], unit='s'):%d.%m. %H:%M} UTC."
 )
+minutes = (now.timestamp() - last["predicted_at"]) / 60
+if minutes > 60:
+    st.warning(f"No new predictions for {minutes:.0f} minutes, the pipeline may be down.")
 live, monitoring = st.tabs(["Live", "Monitoring"])
 
 with live:

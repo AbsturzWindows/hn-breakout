@@ -142,3 +142,13 @@ bootstrap now uses `scipy.stats.bootstrap` instead of its own loop (same percent
   on 21.12., with a time limit of 30.
 - No separate config file (E4): periods, features and parameters stay constants at the top of
   `train.py`, which is one file already, and every run logs that file as an artifact.
+
+## 2026-12-26: Checks for live operation (MS4)
+
+- Every training run logs `data_per_day.csv`: rows per day and a hash of the values it read (B2).
+  Row counts alone would miss changed values.
+- `scripts/compare_serving.py` compares each stored live prediction with the same story in the
+  nightly feature table. Two features can differ: `domain_hit_rate` (the newest labels are missing
+  live) and `n_concurrent` (stories posted after the last poll are not counted yet).
+- Inference stops with a clear message if there are no recent snapshots, and the app warns if the
+  last prediction is more than 60 minutes old.
