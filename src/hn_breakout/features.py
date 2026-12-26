@@ -26,7 +26,7 @@ HIT_THRESHOLD = 100
 PRIOR_WEIGHT = 20  # a domain with this many labels counts half its own rate, half the overall rate
 
 
-def domain_of(url) -> str:
+def domain_of(url: str | None) -> str:
     if not isinstance(url, str) or not url:
         return "self"  # Ask HN and other text posts
     return urlparse(url).netloc.lower().removeprefix("www.") or "self"
@@ -135,7 +135,7 @@ def domain_hit_rate(stories: pd.DataFrame, labelled: pd.DataFrame) -> pd.Series:
     return pd.Series(rate.to_numpy(), index=s["row"]).sort_index().set_axis(stories.index)
 
 
-def build_day(day, root: str = storage.ROOT) -> pd.DataFrame:
+def build_day(day: date, root: str = storage.ROOT) -> pd.DataFrame:
     # a story posted at 23:50 has snapshots after midnight and its label two days later
     snaps = storage.read("snapshots", day, day + timedelta(days=1), root)
     labels = storage.read("labels", day, day + timedelta(days=2), root)
