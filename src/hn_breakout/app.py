@@ -14,7 +14,7 @@ from scipy.stats import ks_2samp
 
 from hn_breakout import storage
 
-DAYS = 14  # monitoring window
+START = date(2026, 12, 21)  # first complete day of live predictions
 REFERENCE = (date(2026, 10, 13), date(2026, 11, 8))  # part of every model's training data
 DRIFT = ["points_30", "gain_20_30", "comments_30", "karma", "hour_utc", "n_concurrent"]
 DRIFT_LIMIT = 0.1  # KS statistic: the two distributions differ by more than 10 percentage points
@@ -27,7 +27,7 @@ def load(table: str, start: date, end: date) -> pd.DataFrame:
 
 st.set_page_config(page_title="HN Breakout", layout="wide")
 now = datetime.now(UTC)
-pred = load("predictions", now.date() - timedelta(days=DAYS), now.date())
+pred = load("predictions", START, now.date())
 if pred.empty:
     st.write("No predictions yet.")
     st.stop()
@@ -61,9 +61,7 @@ with live:
 
 with monitoring:
     st.subheader("Performance: was the model right? (once the 24 hours are over)")
-    known = pred.merge(
-        load("features", now.date() - timedelta(days=DAYS), now.date())[["story_id", "hit"]]
-    )
+    known = pred.merge(load("features", START, now.date())[["story_id", "hit"]])
     known["day"] = pd.to_datetime(known["time"], unit="s").dt.date
     # yesterday is left out: the nightly build has only the labels of its first hours
     known = known[known["day"] <= now.date() - timedelta(days=2)]
@@ -85,6 +83,12 @@ with monitoring:
     if days.empty:
         st.write("No outcomes yet: the nightly feature build adds them about two days later.")
     else:
+        st.write(
+            f"Average of {len(days)} complete days since {START:%d.%m.%Y}: precision@10 "
+            f"{days.iloc[:, 0].mean():.2f} against {days.iloc[:, 1].mean():.2f} for the baseline, "
+            f"{days['alerts'].mean():.1f} alerts per day, of which "
+            f"{known.loc[known['alert'] == 1, 'hit'].mean():.0%} reached 100 points."
+        )
         st.line_chart(days.iloc[:, :2])
         st.dataframe(days)
 
