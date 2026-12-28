@@ -152,3 +152,9 @@ bootstrap now uses `scipy.stats.bootstrap` instead of its own loop (same percent
   live) and `n_concurrent` (stories posted after the last poll are not counted yet).
 - Inference stops with a clear message if there are no recent snapshots, and the app warns if the
   last prediction is more than 60 minutes old.
+
+## 2026-12-28: PR-AUC in the monitoring (MS4)
+
+The app now shows PR-AUC per day next to precision@10, for the model and the baseline. PR-AUC is
+the main metric (proposal) and decides the gate; precision@10 only looks at the ten clearest
+stories of a day, which the baseline finds as well. Added whatever it shows.

@@ -11,6 +11,7 @@ from datetime import UTC, date, datetime, timedelta
 import pandas as pd
 import streamlit as st
 from scipy.stats import ks_2samp
+from sklearn.metrics import average_precision_score
 
 from hn_breakout import storage
 
@@ -71,10 +72,12 @@ with monitoring:
     days = known.groupby("day").apply(
         lambda d: pd.Series(
             {
+                "PR-AUC model": average_precision_score(d["hit"], d["score"]),
+                "PR-AUC baseline (points at 30 min)": average_precision_score(
+                    d["hit"], d["points_30"]
+                ),
                 "precision@10 model": d.nlargest(10, "score")["hit"].mean(),
-                "precision@10 baseline (points at 30 min)": d.nlargest(10, "points_30")[
-                    "hit"
-                ].mean(),
+                "precision@10 baseline": d.nlargest(10, "points_30")["hit"].mean(),
                 "precision of alerts": d.loc[d["alert"] == 1, "hit"].mean(),
                 "alerts": d["alert"].sum(),
                 "stories": len(d),
@@ -87,8 +90,9 @@ with monitoring:
         st.write("No outcomes yet: the nightly feature build adds them about two days later.")
     else:
         st.write(
-            f"Average of {len(days)} complete days since {START:%d.%m.%Y}: precision@10 "
-            f"{days.iloc[:, 0].mean():.2f} against {days.iloc[:, 1].mean():.2f} for the baseline, "
+            f"Average of {len(days)} complete days since {START:%d.%m.%Y}, model against baseline: "
+            f"PR-AUC {days.iloc[:, 0].mean():.2f} against {days.iloc[:, 1].mean():.2f}, precision@10 "
+            f"{days.iloc[:, 2].mean():.2f} against {days.iloc[:, 3].mean():.2f}. "
             f"{days['alerts'].mean():.1f} alerts per day, of which "
             f"{known.loc[known['alert'] == 1, 'hit'].mean():.0%} reached 100 points."
         )

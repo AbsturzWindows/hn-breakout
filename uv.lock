@@ -1035,6 +1035,7 @@ dependencies = [
     { name = "mlflow-skinny" },
     { name = "pandas" },
     { name = "pyarrow" },
+    { name = "scikit-learn" },
     { name = "scipy", version = "1.17.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
     { name = "scipy", version = "1.18.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
     { name = "streamlit" },
@@ -1045,9 +1046,6 @@ dev = [
     { name = "pytest" },
     { name = "ruff" },
 ]
-train = [
-    { name = "scikit-learn" },
-]
 
 [package.metadata]
 requires-dist = [
@@ -1057,6 +1055,7 @@ requires-dist = [
     { name = "mlflow-skinny", specifier = ">=3.18.0" },
     { name = "pandas", specifier = ">=3.0.6" },
     { name = "pyarrow", specifier = ">=25.0.1" },
+    { name = "scikit-learn", specifier = ">=1.9.1" },
     { name = "scipy", specifier = ">=1.17.1" },
     { name = "streamlit", specifier = ">=1.68.0" },
 ]
@@ -1066,7 +1065,6 @@ dev = [
     { name = "pytest", specifier = ">=9.1.1" },
     { name = "ruff", specifier = ">=0.16.10" },
 ]
-train = [{ name = "scikit-learn", specifier = ">=1.9.1" }]
 
 [[package]]
 name = "httpcore"

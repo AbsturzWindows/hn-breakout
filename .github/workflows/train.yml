@@ -24,7 +24,7 @@ jobs:
           workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
           service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
       - uses: astral-sh/setup-uv@v6
-      - run: uv sync --locked --group train
+      - run: uv sync --locked
       - run: uv run hn-train --${{ inputs.mode || 'retrain' }}   # a scheduled run has no input
         env:
           STORAGE_ROOT: ${{ vars.STORAGE_ROOT }}
