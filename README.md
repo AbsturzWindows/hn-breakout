@@ -6,8 +6,8 @@ Early prediction of Hacker News front-page stories (HSLU MLOps HS26).
 
 - **Live app:** https://hn-ui-1074655109086.europe-west6.run.app/ (the first load can take some seconds)
 - **Experiments and model registry:** https://dagshub.com/AbsturzWindows/hn-breakout.mlflow
-- **Documents:** [proposal](docs/proposal.pdf), summaries of [MS2](docs/ms2_summary.pdf) and
-  [MS3](docs/ms3_summary.pdf), [decisions](docs/decisions.md), [data card](docs/data_card.md)
+- **Documents:** [proposal](docs/proposal.pdf), summaries of [MS2](docs/ms2_summary.pdf),
+  [MS3](docs/ms3_summary.pdf) and [MS4](docs/ms4_summary.pdf), [decisions](docs/decisions.md), [data card](docs/data_card.md)
 
 The model learns from each story's votes in its first 30 minutes, recorded every 5 minutes by a
 poller, because HN itself keeps no score history.
@@ -62,6 +62,10 @@ flowchart TB
 **Result (MS3, test 16.-29.11., scored once):** PR-AUC 0.366 against 0.340 for the baseline,
 precision@10 per day 0.71 against 0.65. Better than the baseline, but below the +0.10 PR-AUC
 targeted in the proposal.
+
+**Live (21.-29.12., scored before the outcome was known):** mean PR-AUC per day 0.48 against 0.43 for
+the baseline, precision@10 0.84 against 0.87, 10.2 alerts per day, 89 % of them correct. Current
+numbers are in the monitoring tab of the app.
 
 ## Run locally
 
