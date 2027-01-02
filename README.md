@@ -56,8 +56,8 @@ flowchart TB
   95 % interval above zero) and the current champion on the same week. It then gets the alias
   `champion` and its own alert threshold (about 10 alerts per day).
 - **Deployed version:** stored with every prediction and shown in the app.
-- **Monitoring** (second tab of the app): daily precision against the baseline once the outcomes
-  are known, and drift of the last 7 days against the training data.
+- **Monitoring** (second tab of the app): PR-AUC and precision@10 per day against the baseline once
+  the outcomes are known, the alerts per day, and drift of the last 7 days against the training data.
 
 **Result (MS3, test 16.-29.11., scored once):** PR-AUC 0.366 against 0.340 for the baseline,
 precision@10 per day 0.71 against 0.65. Better than the baseline, but below the +0.10 PR-AUC
@@ -97,6 +97,10 @@ uv run --env-file .env scripts/completeness.py                # data check
 `./deploy.sh` builds the image from the current commit and updates the three jobs, their schedules
 and the UI. One-time setup: [docs/deploy_gcp.md](docs/deploy_gcp.md). Every deploy is recorded with
 its commit and image digest in [docs/deploys.log](docs/deploys.log).
+
+There is no deploy workflow on purpose: the Google account used by GitHub Actions can only read the
+bucket, so no workflow can change the jobs, the data or the app. A new model needs no deploy:
+training registers it in MLflow, and inference loads the current champion at every run.
 
 ## Repository
 
